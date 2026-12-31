@@ -674,6 +674,30 @@ run:SetEnabled(false)
 run:SetEnabled(true)
 ```
 
+## Dividers and spacing
+
+```lua
+Tab:Divider()
+Tab:Divider("Settings")
+Tab:Divider({
+	Text = "Moon",
+	Style = "Glow",
+})
+Tab:Divider({
+	Style = "Dots",
+})
+Tab:Spacer(20)
+```
+
+## Performance, active list and confetti
+
+```lua
+Window:SetPerformanceMode(true)
+Window:SetPerformanceMode(false)
+Window:SetActiveList(true)
+Window:Confetti()
+```
+
 ## Key system
 
 Set your key in `Key`. Add a link next to any service name and it gets its own button.
@@ -819,21 +843,27 @@ local Window = Cresent:CreateWindow({
 
 The player's key, user ID, username and place ID are sent. Your server replies with `{"valid":true,"tier":"VIP","hours":24}` or `{"valid":false,"message":"..."}`.
 
-### Set up the free server (`keyserver.js`)
+### Set up your own key server (`keyserver.js`)
+
+Players finish your checkpoints in order, in one browser, and only then get a key. Skipped, reused, rushed or made-up links are refused.
 
 1. In Cloudflare, open **Workers & Pages**, create a Worker and paste in `keyserver.js`.
-2. Create a KV namespace and bind it to the Worker as `KEYS`.
-3. In the Worker settings, add the values below. Add the tokens as **secrets**.
-4. Put your Worker address in the script, as shown under the table.
+2. Create a KV namespace and bind it as `KEYS`.
+3. Add the settings below. Store tokens and passwords as **secrets**.
 
 | Name | Value |
 |---|---|
-| `ADMIN_SECRET` | A long random password, for making keys yourself |
-| `LINKVERTISE_TOKEN` | Your Linkvertise anti-bypass token |
-| `LOOTLABS_TOKEN` | Your LootLabs API token |
-| `LOOTLABS_LINK` | Your LootLabs link |
-| `KEY_HOURS` | How long a key lasts (default 24) |
-| `MIN_SECONDS` | Fastest allowed LootLabs finish (default 10) |
+| `ADMIN_SECRET` | A long random password for your team panel |
+| `CHECKPOINTS` | Order of steps (default `linkvertise,lootlabs`) |
+| `LINKVERTISE_LINK`, `LINKVERTISE_TOKEN` | Your link and anti-bypass token |
+| `LOOTLABS_LINK`, `LOOTLABS_TOKEN` | Your link and API token |
+| `KEY_HOURS`, `MAX_PER_DAY` | Key length (24) and keys per IP each day (5) |
+| `MIN_SECONDS`, `MAX_TRIES` | Fastest step (10) and wrong tries before a block (20) |
+| `STRICT_IP` | `true` requires the same IP through all steps |
+| `ALLOWED_PLACES` | Place IDs where keys work, separated by commas |
+| `PUBLIC_KEYS` | `off` means only your team can give out keys |
+
+Set your Linkvertise link's target to `https://your-worker.workers.dev/done/linkvertise` and turn on **Anti-Bypassing**. Your LootLabs link can have any harmless target.
 
 ```lua
 local Window = Cresent:CreateWindow({
@@ -843,23 +873,41 @@ local Window = Cresent:CreateWindow({
 			Url = "https://your-worker.workers.dev/verify",
 		},
 		SaveKey = true,
-		Linkvertise = "https://linkvertise.com/your-link",
-		Lootlabs = "https://your-worker.workers.dev/get/lootlabs",
+		Link = "https://your-worker.workers.dev/get",
 	},
 })
 ```
 
-**Linkvertise:** make a link whose target is `https://your-worker.workers.dev/get/linkvertise`. Turn on **Anti-Bypassing** and copy the token. The script gets your Linkvertise link. Anti-Bypassing changes all your target links, so check your other links first.
+**Team panel:** open `https://your-worker.workers.dev/admin` to make, list and revoke keys and to ban or unban players.
 
-**LootLabs:** make any LootLabs link with a harmless destination and save it as `LOOTLABS_LINK`. The script gets your Worker's `/get/lootlabs` address, not the LootLabs link.
+## Keep it for your team only
 
-**Make a key yourself** (for VIPs) with a request tool such as curl or Hoppscotch:
+1. Set `PUBLIC_KEYS` to `off`.
+2. Add a KV entry named `library` and paste all of `esteke.lua` into it.
+3. Delete `esteke.lua` from your public GitHub repo.
+4. Make a key for each teammate in the team panel.
+5. Teammates load the library with this instead of the GitHub link:
 
-```text
-curl -X POST https://your-worker.workers.dev/new -H "Authorization: Bearer YOUR_SECRET" -d '{"tier":"VIP","hours":720}'
+```lua
+local KEY = "CR-paste-your-team-key"
+local player = game:GetService("Players").LocalPlayer
+local Http = game:GetService("HttpService")
+local send = request or http_request or (syn and syn.request) or (http and http.request)
+local reply = send({
+	Url = "https://your-worker.workers.dev/load",
+	Method = "POST",
+	Headers = { ["Content-Type"] = "application/json" },
+	Body = Http:JSONEncode({
+		key = KEY,
+		userId = player.UserId,
+		placeId = game.PlaceId,
+	}),
+})
+assert(reply.StatusCode == 200, reply.Body)
+local Cresent = loadstring(reply.Body)()
 ```
 
-To send protected code after a valid key, add a KV entry named `script`. Each key locks to the first player who uses it.
+Only people with a key get the code, and each key locks to one player. A teammate who has the code can still copy it, so give keys to people you trust.
 
 In your own Roblox game, check keys on the server with a `RemoteFunction` and call it from `Validate`.
 
@@ -1160,6 +1208,9 @@ Home:Slider({
 	end,
 })
 
+Home:Divider({
+	Style = "Glow",
+})
 Home:Section("Buttons")
 Home:Button({
 	Name = "Show notification",
@@ -1249,6 +1300,7 @@ Visuals:Dropdown({
 		game:GetService("Lighting").ClockTime = hours[choice]
 	end,
 })
+Visuals:Divider("Colors")
 Visuals:ColorPicker({
 	Name = "Ambient light",
 	Icon = "palette",
