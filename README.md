@@ -195,29 +195,39 @@ button:Destroy()
 ## Notification
 
 ```lua
-Window:Notify({
-	Title = "Saved",
-	Content = "All done.",
-	Icon = "check",
-	Duration = 4,
+Tab:Button({
+	Name = "Show notification",
+	Callback = function()
+		Window:Notify({
+			Title = "Saved",
+			Content = "All done.",
+			Icon = "check",
+			Duration = 4,
+		})
+	end,
 })
 ```
 
 ## Pop-up
 
 ```lua
-Window:Popup({
-	Title = "Are you sure?",
-	Content = "Pick one.",
-	Buttons = {
-		{
-			Text = "No",
-		},
-		{
-			Text = "Yes",
-			Callback = function() print("Yes") end,
-		},
-	},
+Tab:Button({
+	Name = "Open pop-up",
+	Callback = function()
+		Window:Popup({
+			Title = "Are you sure?",
+			Content = "Pick one.",
+			Buttons = {
+				{
+					Text = "No",
+				},
+				{
+					Text = "Yes",
+					Callback = function() print("Yes") end,
+				},
+			},
+		})
+	end,
 })
 ```
 
@@ -297,10 +307,15 @@ Tab:Dropdown({
 ## Text prompt
 
 ```lua
-Window:Prompt({
-	Title = "Your name",
-	Placeholder = "Type here",
-	Callback = function(value) print(value) end,
+Tab:Button({
+	Name = "Ask for a name",
+	Callback = function()
+		Window:Prompt({
+			Title = "Your name",
+			Placeholder = "Type here",
+			Callback = function(value) print(value) end,
+		})
+	end,
 })
 ```
 
@@ -429,24 +444,29 @@ console:Clear()
 ## Notification types and buttons
 
 ```lua
-Window:Notify({
-	Title = "Ready",
-	Content = "All loaded.",
-	Type = "success",
-})
-Window:Notify({
-	Title = "Teleport?",
-	Content = "Pick one.",
-	Type = "warning",
-	Buttons = {
-		{
-			Text = "Yes",
-			Callback = function() print("yes") end,
-		},
-		{
-			Text = "No",
-		},
-	},
+Tab:Button({
+	Name = "Show notifications",
+	Callback = function()
+		Window:Notify({
+			Title = "Ready",
+			Content = "All loaded.",
+			Type = "success",
+		})
+		Window:Notify({
+			Title = "Teleport?",
+			Content = "Pick one.",
+			Type = "warning",
+			Buttons = {
+				{
+					Text = "Yes",
+					Callback = function() print("yes") end,
+				},
+				{
+					Text = "No",
+				},
+			},
+		})
+	end,
 })
 ```
 
@@ -621,9 +641,14 @@ pages:Select("Combat")
 ## Notification position
 
 ```lua
-Window:SetNotificationPosition("Top")
-Window:SetNotificationPosition("BottomMiddle")
-Window:SetNotificationPosition("Bottom")
+Tab:Button({
+	Name = "Move notifications",
+	Callback = function()
+		Window:SetNotificationPosition("Top")
+		Window:SetNotificationPosition("BottomMiddle")
+		Window:SetNotificationPosition("Bottom")
+	end,
+})
 ```
 
 ## Window width
@@ -632,6 +657,21 @@ Window:SetNotificationPosition("Bottom")
 Window:SetWidth(800)
 Window:SetDimensions(700, 450)
 Window:SetDimensions()
+```
+
+## Button cooldown and control
+
+```lua
+local run = Tab:Button({
+	Name = "Run",
+	Style = "Success",
+	Cooldown = 3,
+	Callback = function() task.wait(1) end,
+})
+run:SetStyle("Primary")
+run:SetCooldown(5)
+run:SetEnabled(false)
+run:SetEnabled(true)
 ```
 
 ## Key system
@@ -717,6 +757,111 @@ Window:ResetKey()
 ```
 
 A key can also have a `UserId` so only that player can use it. In a `KeyUrl` list, write lines as `key|hours|tier`. A **Paste** button appears where the clipboard can be read.
+
+## Key safety settings
+
+```lua
+local Window = Cresent:CreateWindow({
+	Title = "Cresent",
+	KeySystem = {
+		Key = "my-key",
+		SaveKey = true,
+		ExpireHours = 24,
+		IgnoreCase = false,
+		MaxAttempts = 5,
+		Cooldown = 30,
+		Timeout = 15,
+		OnFail = function(key, message) print(message) end,
+	},
+})
+```
+
+A key that has expired can't be typed in again on the same device, the wrong-try lock stays after running the script again, and a saved key only works for the player who saved it. These are saved in files, so they need an executor with `writefile`.
+
+`StartHidden = true` loads the menu as a moon button that opens when you click it.
+
+## Before the key
+
+Until the key is accepted, your notifications and pop-ups wait in line, and your control callbacks don't run. They all run right after unlock.
+
+## Your own key API
+
+**Never put a secret, token or password in your Lua script.** Anyone can read a script, and hiding or scrambling it doesn't work. Keep the secret on your server. The script only sends the player's key and gets back yes or no.
+
+```lua
+local Window = Cresent:CreateWindow({
+	Title = "Cresent",
+	KeySystem = {
+		API = {
+			Url = "https://your-worker.workers.dev/verify",
+		},
+		SaveKey = true,
+		Linkvertise = "https://your-link",
+		OnUnlock = function(reply)
+			if reply and reply.script then
+				loadstring(reply.script)()
+			end
+		end,
+	},
+})
+```
+
+**Why `reply.script` matters:** someone can edit your script to skip the key screen. If the important part is only sent by your server after a valid key, skipping the screen gets them nothing.
+
+| `API` setting | What it does |
+|---|---|
+| `Url` | Your `https` address. It can be seen, so it must not contain secrets |
+| `Method` | `POST` (default) or `GET`. Without a request function it uses `GET` |
+| `Headers` | Extra headers, never secret ones |
+| `Extra` | Extra values to send |
+| `SendHWID` | `true` sends the device ID where available. Tell your users if you do |
+| `Parse` | Your own reader: return `valid, message, info` |
+
+The player's key, user ID, username and place ID are sent. Your server replies with `{"valid":true,"tier":"VIP","hours":24}` or `{"valid":false,"message":"..."}`.
+
+### Set up the free server (`keyserver.js`)
+
+1. In Cloudflare, open **Workers & Pages**, create a Worker and paste in `keyserver.js`.
+2. Create a KV namespace and bind it to the Worker as `KEYS`.
+3. In the Worker settings, add the values below. Add the tokens as **secrets**.
+4. Put your Worker address in the script, as shown under the table.
+
+| Name | Value |
+|---|---|
+| `ADMIN_SECRET` | A long random password, for making keys yourself |
+| `LINKVERTISE_TOKEN` | Your Linkvertise anti-bypass token |
+| `LOOTLABS_TOKEN` | Your LootLabs API token |
+| `LOOTLABS_LINK` | Your LootLabs link |
+| `KEY_HOURS` | How long a key lasts (default 24) |
+| `MIN_SECONDS` | Fastest allowed LootLabs finish (default 10) |
+
+```lua
+local Window = Cresent:CreateWindow({
+	Title = "Cresent",
+	KeySystem = {
+		API = {
+			Url = "https://your-worker.workers.dev/verify",
+		},
+		SaveKey = true,
+		Linkvertise = "https://linkvertise.com/your-link",
+		Lootlabs = "https://your-worker.workers.dev/get/lootlabs",
+	},
+})
+```
+
+**Linkvertise:** make a link whose target is `https://your-worker.workers.dev/get/linkvertise`. Turn on **Anti-Bypassing** and copy the token. The script gets your Linkvertise link. Anti-Bypassing changes all your target links, so check your other links first.
+
+**LootLabs:** make any LootLabs link with a harmless destination and save it as `LOOTLABS_LINK`. The script gets your Worker's `/get/lootlabs` address, not the LootLabs link.
+
+**Make a key yourself** (for VIPs) with a request tool such as curl or Hoppscotch:
+
+```text
+curl -X POST https://your-worker.workers.dev/new -H "Authorization: Bearer YOUR_SECRET" -d '{"tier":"VIP","hours":720}'
+```
+
+To send protected code after a valid key, add a KV entry named `script`. Each key locks to the first player who uses it.
+
+In your own Roblox game, check keys on the server with a `RemoteFunction` and call it from `Validate`.
 
 ## Tier locks
 
@@ -943,15 +1088,17 @@ Give any tab or control a Lucide name, such as `"rocket"` (browse names at lucid
 
 ## Full example
 
+Nothing pops up when this runs. Notifications and pop-ups open only from their buttons.
+
 ```lua
+local Players = game:GetService("Players")
 local Cresent = loadstring(game:HttpGet("https://raw.githubusercontent.com/waltyyx/Docs/refs/heads/main/esteke.lua"))()
 
 local Window = Cresent:CreateWindow({
 	Title = "Cresent",
 	Theme = "Dark",
 	AutoSave = true,
-	Description = "Cresent hub",
-	Width = 680,
+	StartHidden = false,
 	Loading = {
 		Blur = 24,
 	},
@@ -962,301 +1109,153 @@ local Window = Cresent:CreateWindow({
 		Title = "Cresent Key",
 		Key = "cresent-123",
 		SaveKey = true,
+		ExpireHours = 24,
+		MaxAttempts = 5,
+		Cooldown = 30,
 		Linkvertise = "https://your-link",
 		Lootlabs = "https://your-link",
-		Workink = "None",
-		Discord = "",
+		Discord = "https://discord.gg/your-invite",
 	},
 	Music = {
 		Volume = 0.5,
-		Tracks = {
-		},
+		Tracks = {},
 	},
 })
+
+local function humanoid()
+	local character = Players.LocalPlayer.Character
+	return character and character:FindFirstChildOfClass("Humanoid")
+end
+
 local Home = Window:Tab({
 	Name = "Home",
 	Icon = "home",
 	Description = "Everyday tools",
 })
+
+Home:Section({
+	Name = "Character",
+	Description = "Movement and camera",
+})
+Home:Toggle({
+	Name = "Sprint",
+	Icon = "zap",
+	Flag = "sprint",
+	Callback = function(on)
+		local h = humanoid()
+		if h then
+			h.WalkSpeed = on and 28 or 16
+		end
+	end,
+})
+Home:Slider({
+	Name = "Camera view",
+	Icon = "eye",
+	Flag = "fov",
+	Min = 40,
+	Max = 120,
+	Default = 70,
+	Callback = function(value)
+		workspace.CurrentCamera.FieldOfView = value
+	end,
+})
+
+Home:Section("Buttons")
+Home:Button({
+	Name = "Show notification",
+	Icon = "bell",
+	Style = "Primary",
+	Callback = function()
+		Window:Notify({
+			Title = "Hello",
+			Content = "You pressed the button.",
+			Type = "success",
+		})
+	end,
+})
+Home:Button({
+	Name = "Open pop-up",
+	Icon = "star",
+	Callback = function()
+		Window:Popup({
+			Title = "Cresent",
+			Content = "This only opens when you press it.",
+			Buttons = {
+				{
+					Text = "Close",
+				},
+				{
+					Text = "Nice",
+					Callback = function() print("nice") end,
+				},
+			},
+		})
+	end,
+})
+Home:Button({
+	Name = "Type your name",
+	Icon = "edit",
+	Callback = function()
+		Window:Prompt({
+			Title = "Your name",
+			Placeholder = "Type here",
+			Callback = function(value)
+				Window:Notify({
+					Title = "Hi",
+					Content = value,
+				})
+			end,
+		})
+	end,
+})
+Home:Button({
+	Name = "Reset character",
+	Icon = "power",
+	Style = "Danger",
+	Confirm = "You will respawn.",
+	Callback = function()
+		local h = humanoid()
+		if h then
+			h.Health = 0
+		end
+	end,
+})
+Home:Button({
+	Name = "Wait 5 seconds between presses",
+	Icon = "clock",
+	Cooldown = 5,
+	Callback = function()
+		print("pressed")
+	end,
+})
+
 local Visuals = Window:Tab({
 	Name = "Visuals",
 	Icon = "eye",
 	Description = "How the game looks",
 })
-
-Home:Section("Main")
-Home:Divider()
-
-local note = Home:Paragraph({
-	Title = "Welcome",
-	Content = "Thanks for using Cresent.",
-})
-note:Set("New text")
-
-Home:Button({
-	Name = "Say hello",
-	Desc = "Shows a notification",
-	Icon = "bell",
-	Callback = function()
-		Window:Notify({
-			Title = "Hello",
-			Content = "It works.",
-		})
-	end,
-})
-
-local toggle = Home:Toggle({
-	Name = "Sprint",
-	Icon = "zap",
-	Default = false,
-	Flag = "sprint",
-	Callback = function(on) print("Sprint", on) end,
-})
-toggle:Set(true)
-
-Home:Button({
-	Name = "Reset",
-	Icon = "trash",
-	Confirm = "This cannot be undone.",
-	Callback = function() print("reset") end,
-})
-
-Home:ButtonRow({
-	Buttons = {
-		{
-			Name = "Start",
-			Icon = "play",
-			Callback = function() print("start") end,
-		},
-		{
-			Name = "Stop",
-			Icon = "power",
-			Callback = function() print("stop") end,
-		},
-	},
-})
-
-Home:Stepper({
-	Name = "Amount",
-	Icon = "hash",
-	Min = 1,
-	Max = 20,
-	Default = 5,
-	Flag = "amount",
-	Callback = function(n) print(n) end,
-})
-
-Home:Segmented({
-	Name = "Quality",
-	Options = { "Low", "Medium", "High" },
-	Default = "Medium",
-	Flag = "quality",
-	Callback = function(choice) print(choice) end,
-})
-
-Home:Textbox({
-	Name = "Message",
-	Icon = "edit",
-	Placeholder = "Type here",
-	Flag = "message",
-	Callback = function(text) print(text) end,
-})
-
-Home:Keybind({
-	Name = "Say hi",
-	Icon = "keyboard",
-	Default = Enum.KeyCode.H,
-	Flag = "hikey",
-	Callback = function() print("Hi") end,
-	Changed = function(key) print("New key", key) end,
-})
-
-local progress = Home:Progress({
-	Name = "Loading",
-	Icon = "activity",
-	Value = 25,
-})
-progress:Set(80)
-
-local stat = Home:Stat({
-	Name = "Score",
-	Icon = "hash",
-	Value = 0,
-})
-stat:Set(100)
-
-Home:Label({
-	Name = "Made with Cresent",
-	Icon = "heart",
-})
-
-Home:Code({
-	Title = "Example",
-	Code = "print('hello')",
-})
-
-local console = Home:Console({
-	Name = "Log",
-})
-console:Print("Started")
-console:Print("Careful", "warn")
-console:Print("Failed", "error")
-console:Clear()
-
-Window:Notify({
-	Title = "Ready",
-	Content = "All loaded.",
-	Type = "success",
-})
-Window:Notify({
-	Title = "Teleport?",
-	Content = "Pick one.",
-	Type = "warning",
-	Buttons = {
-		{
-			Text = "Yes",
-			Callback = function() print("yes") end,
-		},
-		{
-			Text = "No",
-		},
-	},
-})
-
-Home:Button({
-	Name = "Start",
-	Style = "Primary",
-	Callback = function() print("go") end,
-})
-Home:Button({
-	Name = "Delete",
-	Style = "Danger",
-	Confirm = "Are you sure?",
-	Callback = function() print("gone") end,
-})
-
-Home:Radio({
-	Name = "Mode",
-	Options = { "Easy", "Normal", "Hard" },
-	Default = "Normal",
-	Flag = "mode",
-	Callback = function(v) print(v) end,
-})
-
-local status = Home:Status({
-	Name = "Server",
-	State = "Online",
-})
-status:Set("Idle")
-
-local board = Home:Table({
-	Name = "Scores",
-	Columns = { "Player", "Points" },
-	Rows = { { "Alex", 10 } },
-})
-board:AddRow({ "Sam", 7 })
-
-Home:Card({
-	Title = "Update",
-	Content = "New features are here.",
-	Image = "rbxassetid://10723415903",
-	Buttons = {
-		{
-			Name = "Nice",
-			Callback = function() print("nice") end,
-		},
-	},
-})
-
-local pages = Home:SubTabs({ "Combat", "Movement" })
-pages:Open("Combat")
-Home:Toggle({
-	Name = "Show range",
-})
-pages:Open("Movement")
-Home:Slider({
-	Name = "Walk speed",
-	Min = 16,
-	Max = 50,
-})
-pages:Done()
-pages:Select("Combat")
-
-Home:RangeSlider({
-	Name = "Distance",
-	Icon = "sliders",
-	Min = 0,
-	Max = 500,
-	Default = { 50, 200 },
-	Flag = "range",
-	Callback = function(low, high) print(low, high) end,
-})
-
-Home:Button({
-	Name = "Hold to confirm",
-	Icon = "power",
-	Hold = 1.5,
-	Callback = function() print("held") end,
-})
-
-local vip = Home:Toggle({
-	Name = "VIP option",
-})
-vip:SetLocked(true, "Locked")
-vip:SetLocked(false)
-
-Visuals:Section("Look")
-Visuals:Slider({
-	Name = "Camera FOV",
-	Icon = "eye",
-	Min = 40,
-	Max = 120,
-	Default = 70,
-	Increment = 1,
-	Flag = "fov",
-	Callback = function(value) workspace.CurrentCamera.FieldOfView = value end,
-})
-
-local dropdown = Visuals:Dropdown({
+Visuals:Dropdown({
 	Name = "Time of day",
 	Icon = "sun",
 	Flag = "time",
 	Options = { "Morning", "Noon", "Night" },
 	Default = "Noon",
-	Callback = function(choice) print(choice) end,
+	Callback = function(choice)
+		local hours = {
+			Morning = 7,
+			Noon = 12,
+			Night = 0,
+		}
+		game:GetService("Lighting").ClockTime = hours[choice]
+	end,
 })
-
-Visuals:Dropdown({
-	Name = "Favorites",
-	Icon = "star",
-	Multi = true,
-	Flag = "favorites",
-	Options = { "Speed", "Jump", "Camera" },
-	Callback = function(list) print(table.concat(list, ", ")) end,
-})
-
 Visuals:ColorPicker({
 	Name = "Ambient light",
 	Icon = "palette",
 	Flag = "ambient",
 	Default = Color3.fromRGB(128, 128, 128),
-	Callback = function(color) game:GetService("Lighting").Ambient = color end,
-})
-
-Window:Category("More")
-local Combat = Window:Tab("Combat", "sword")
-Combat:Dropdown({
-	Name = "Weapon",
-	Icon = "sword",
-	Search = true,
-	Options = { "Sword", "Bow", "Staff", "Dagger" },
-	Callback = function(choice) print(choice) end,
-})
-
-Window:Notify({
-	Title = "Cresent loaded",
-	Content = "Tap the minus to hide.",
-	Icon = "check",
-	Duration = 4,
+	Callback = function(color)
+		game:GetService("Lighting").Ambient = color
+	end,
 })
 ```
