@@ -4,6 +4,8 @@
 
 Cresent is a black and white Roblox UI library for PC and mobile, with a moon logo, a key system, a music player, a dashboard, player activity and a full set of controls. It scales to any screen and is built around simple `Name`, `Icon` and `Callback` settings.
 
+Want a key screen? Follow **KeySystemTutorial.md**. This file only covers the library.
+
 ## Setup
 
 Run this first. The sections below use `Window` and `Tab` from it.
@@ -698,39 +700,6 @@ Window:SetActiveList(true)
 Window:Confetti()
 ```
 
-## Key system
-
-Set your key in `Key`. Add a link next to any service name and it gets its own button.
-
-```lua
-local Window = Cresent:CreateWindow({
-	Title = "Cresent",
-	KeySystem = {
-		Title = "Cresent Key",
-		Note = "Get your key, then paste it here.",
-		Key = "cresent-123",
-		SaveKey = true,
-		ExpireHours = 24,
-		Linkvertise = "https://your-link",
-		Lootlabs = "https://your-link",
-		Workink = "https://your-link",
-		Discord = "https://discord.gg/your-invite",
-	},
-})
-```
-
-Set a link to `""` or `"None"` to hide it. Only filled links show as ways to get the key. If `Key` is empty or `"None"` and there is no `KeyUrl`, the menu opens without a key.
-
-**Service names:** `Linkvertise` `Lootlabs` `Workink` `Platoboost` `Rekonise` `Sub2Unlock` `SocialUnlock` `Discord` `YouTube` `Telegram` `Pastebin` `GitHub` `Website`
-
-| Setting | What it does |
-|---|---|
-| `Key` | Your key, or a list of keys |
-| `KeyUrl` | Raw link with one key per line |
-| `SaveKey` | Remembers the key |
-| `ExpireHours` | Asks again after this long |
-| `Providers` | Your own buttons, each with `Name` and `Link` |
-
 ## Loading screen
 
 ```lua
@@ -755,194 +724,6 @@ local Window = Cresent:CreateWindow({
 ```
 
 `Run` does real work while the bar waits. `Intro = false` hides the screen but still runs your steps.
-
-## Better keys
-
-```lua
-local Window = Cresent:CreateWindow({
-	Title = "Cresent",
-	KeySystem = {
-		Keys = { {
-			Key = "vip-key",
-			Tier = "VIP",
-			Hours = 720,
-		}, {
-			Key = "free-key",
-			Tier = "Free",
-			Hours = 24,
-		} },
-		SaveKey = true,
-		Whitelist = { "YourUsername" },
-		Blacklist = {},
-	},
-})
-print(Window.KeyInfo, Window:GetKeyTimeLeft())
-Window:ResetKey()
-```
-
-A key can also have a `UserId` so only that player can use it. In a `KeyUrl` list, write lines as `key|hours|tier`. A **Paste** button appears where the clipboard can be read.
-
-## Key safety settings
-
-```lua
-local Window = Cresent:CreateWindow({
-	Title = "Cresent",
-	KeySystem = {
-		Key = "my-key",
-		SaveKey = true,
-		ExpireHours = 24,
-		IgnoreCase = false,
-		MaxAttempts = 5,
-		Cooldown = 30,
-		Timeout = 15,
-		OnFail = function(key, message) print(message) end,
-	},
-})
-```
-
-A key that has expired can't be typed in again on the same device, the wrong-try lock stays after running the script again, and a saved key only works for the player who saved it. These are saved in files, so they need an executor with `writefile`.
-
-`StartHidden = true` loads the menu as a moon button that opens when you click it.
-
-## Before the key
-
-Until the key is accepted, your notifications and pop-ups wait in line, and your control callbacks don't run. They all run right after unlock.
-
-## Your own key API
-
-**Never put a secret, token or password in your Lua script.** Anyone can read a script, and hiding or scrambling it doesn't work. Keep the secret on your server. The script only sends the player's key and gets back yes or no.
-
-```lua
-local Window = Cresent:CreateWindow({
-	Title = "Cresent",
-	KeySystem = {
-		API = {
-			Url = "https://your-worker.workers.dev/verify",
-		},
-		SaveKey = true,
-		Linkvertise = "https://your-link",
-		OnUnlock = function(reply)
-			if reply and reply.script then
-				loadstring(reply.script)()
-			end
-		end,
-	},
-})
-```
-
-**Why `reply.script` matters:** someone can edit your script to skip the key screen. If the important part is only sent by your server after a valid key, skipping the screen gets them nothing.
-
-| `API` setting | What it does |
-|---|---|
-| `Url` | Your `https` address. It can be seen, so it must not contain secrets |
-| `Method` | `POST` (default) or `GET`. Without a request function it uses `GET` |
-| `Headers` | Extra headers, never secret ones |
-| `Extra` | Extra values to send |
-| `SendHWID` | `true` sends the device ID where available. Tell your users if you do |
-| `Parse` | Your own reader: return `valid, message, info` |
-
-The player's key, user ID, username and place ID are sent. Your server replies with `{"valid":true,"tier":"VIP","hours":24}` or `{"valid":false,"message":"..."}`.
-
-### Set up your own key server (`keyserver.js`)
-
-Players finish your checkpoints in order, in one browser, and only then get a key. Skipped, reused, rushed or made-up links are refused.
-
-1. In Cloudflare, open **Workers & Pages**, create a Worker and paste in `keyserver.js`.
-2. Create a KV namespace and bind it as `KEYS`.
-3. Add the settings below. Store tokens and passwords as **secrets**.
-
-| Name | Value |
-|---|---|
-| `ADMIN_SECRET` | A long random password for your team panel |
-| `CHECKPOINTS` | Order of steps (default `linkvertise,lootlabs`) |
-| `LINKVERTISE_LINK`, `LINKVERTISE_TOKEN` | Your link and anti-bypass token |
-| `LOOTLABS_LINK`, `LOOTLABS_TOKEN` | Your link and API token |
-| `KEY_HOURS`, `MAX_PER_DAY` | Key length (24) and keys per IP each day (5) |
-| `MIN_SECONDS`, `MAX_TRIES` | Fastest step (10) and wrong tries before a block (20) |
-| `STRICT_IP` | `true` requires the same IP through all steps |
-| `ALLOWED_PLACES` | Place IDs where keys work, separated by commas |
-| `PUBLIC_KEYS` | `off` means only your team can give out keys |
-
-Set your Linkvertise link's target to `https://your-worker.workers.dev/done/linkvertise` and turn on **Anti-Bypassing**. Your LootLabs link can have any harmless target.
-
-```lua
-local Window = Cresent:CreateWindow({
-	Title = "Cresent",
-	KeySystem = {
-		API = {
-			Url = "https://your-worker.workers.dev/verify",
-		},
-		SaveKey = true,
-		Link = "https://your-worker.workers.dev/get",
-	},
-})
-```
-
-**Team panel:** open `https://your-worker.workers.dev/admin` to make, list and revoke keys and to ban or unban players.
-
-## Keep it for your team only
-
-1. Set `PUBLIC_KEYS` to `off`.
-2. Add a KV entry named `library` and paste all of `esteke.lua` into it.
-3. Delete `esteke.lua` from your public GitHub repo.
-4. Make a key for each teammate in the team panel.
-5. Teammates load the library with this instead of the GitHub link:
-
-```lua
-local KEY = "CR-paste-your-team-key"
-local player = game:GetService("Players").LocalPlayer
-local Http = game:GetService("HttpService")
-local send = request or http_request or (syn and syn.request) or (http and http.request)
-local reply = send({
-	Url = "https://your-worker.workers.dev/load",
-	Method = "POST",
-	Headers = { ["Content-Type"] = "application/json" },
-	Body = Http:JSONEncode({
-		key = KEY,
-		userId = player.UserId,
-		placeId = game.PlaceId,
-	}),
-})
-assert(reply.StatusCode == 200, reply.Body)
-local Cresent = loadstring(reply.Body)()
-```
-
-Only people with a key get the code, and each key locks to one player. A teammate who has the code can still copy it, so give keys to people you trust.
-
-In your own Roblox game, check keys on the server with a `RemoteFunction` and call it from `Validate`.
-
-## Tier locks
-
-A control or tab with `Tier` stays locked until the key has that tier or a higher one.
-
-```lua
-local Window = Cresent:CreateWindow({
-	Title = "Cresent",
-	KeySystem = {
-		Tiers = { "Free", "VIP" },
-		Keys = { {
-			Key = "free-key",
-			Tier = "Free",
-		}, {
-			Key = "vip-key",
-			Tier = "VIP",
-		} },
-		SaveKey = true,
-	},
-})
-local Vip = Window:Tab({
-	Name = "VIP",
-	Icon = "star",
-	Tier = "VIP",
-})
-Vip:Toggle({
-	Name = "VIP option",
-})
-Vip:KeyInfo()
-Window:Logout()
-```
-
-If a key runs out while the menu is open, it asks for a new one.
 
 ## Full API
 
@@ -993,20 +774,14 @@ local Window = Cresent:CreateWindow({
 		Duration = 4,
 		Max = 4,
 	},
-	KeySystem = {
-		Key = "my-key",
-		Blur = 24,
-		CloseButton = false,
-	},
 })
 ```
 
 | Setting | Choices |
 |---|---|
-| `Loading.Blur`, `KeySystem.Blur` | A number up to 56, or `false` for no blur |
+| `Loading.Blur` | A number up to 56, or `false` for no blur |
 | `Notifications.Position` | `Top` `TopMiddle` `TopLeft` `Bottom` `BottomMiddle` `BottomLeft` |
 | `Width`, `Height` | Window size. It still shrinks to fit small screens |
-| `KeySystem.CloseButton` | `true` puts an X on the key screen |
 
 ## Music player
 
@@ -1152,17 +927,6 @@ local Window = Cresent:CreateWindow({
 	},
 	Notifications = {
 		Position = "BottomMiddle",
-	},
-	KeySystem = {
-		Title = "Cresent Key",
-		Key = "cresent-123",
-		SaveKey = true,
-		ExpireHours = 24,
-		MaxAttempts = 5,
-		Cooldown = 30,
-		Linkvertise = "https://your-link",
-		Lootlabs = "https://your-link",
-		Discord = "https://discord.gg/your-invite",
 	},
 	Music = {
 		Volume = 0.5,
