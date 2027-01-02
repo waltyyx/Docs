@@ -914,7 +914,6 @@ Give any tab or control a Lucide name, such as `"rocket"` (browse names at lucid
 Nothing pops up when this runs. Notifications and pop-ups open only from their buttons.
 
 ```lua
-local Players = game:GetService("Players")
 local Cresent = loadstring(game:HttpGet("https://raw.githubusercontent.com/waltyyx/Docs/refs/heads/main/esteke.lua"))()
 
 local Window = Cresent:CreateWindow({
@@ -1075,3 +1074,42 @@ Visuals:ColorPicker({
 	end,
 })
 ```
+
+# Key System
+
+```lua
+local Cresent = loadstring(game:HttpGet("https://raw.githubusercontent.com/waltyyx/Docs/refs/heads/main/esteke.lua"))()
+
+local Window = Cresent:CreateWindow({
+	Title = "Cresent",
+	KeySystem = {
+		Title = "Cresent Key",
+		Note = "Get a key from our website.",
+		API = {
+			Url = "https://your-worker.workers.dev/verify",
+		},
+		Website = "https://waltyyx.github.io/Docs/",
+		Discord = "https://discord.gg/your-invite",
+		SaveKey = true,
+		MaxAttempts = 5,
+		Cooldown = 30,
+	},
+})
+
+local Tab = Window:Tab({
+	Name = "Home",
+	Icon = "home",
+})
+
+Tab:Button({
+	Name = "Test",
+	Callback = function()
+		Window:Notify({
+			Title = "It works",
+		})
+	end,
+})
+```
+
+## ⚠️ WARNING ⚠️
+- Do Not change the **API URL** And the **Website**. If you change those the key system will not work as it should be!
