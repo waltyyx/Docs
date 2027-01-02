@@ -212,7 +212,7 @@ async function siteApi(request, env, url) {
   const route = routes[url.pathname];
   if (request.method !== "POST" || !route) return answer({ error: "Not found" }, 404, headers);
   const body = await request.json().catch(() => ({}));
-  const result = await route(request, env, body || {});
+  const result = await route(request, env, body || {}).catch(() => refuse("Server error. Try again.", false, 500));
   return answer(result.data, result.status, headers);
 }
 
