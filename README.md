@@ -4,8 +4,6 @@
 
 Cresent is a black and white Roblox UI library for PC and mobile, with a moon logo, a key system, a music player, a dashboard, player activity and a full set of controls. It scales to any screen and is built around simple `Name`, `Icon` and `Callback` settings.
 
-Want a key screen? Follow **KeySystemTutorial.md**. This file only covers the library.
-
 ## Setup
 
 Run this first. The sections below use `Window` and `Tab` from it.
