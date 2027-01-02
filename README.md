@@ -1088,8 +1088,8 @@ local Window = Cresent:CreateWindow({
 		API = {
 			Url = "https://your-worker.workers.dev/verify",
 		},
-		Website = "https://waltyyx.github.io/Docs/",
-		Discord = "https://discord.gg/your-invite",
+		Website = "https://apicresentkey.vercel.app/",
+		Discord = "https://discord.gg/kZpqqA29Rs",
 		SaveKey = true,
 		MaxAttempts = 5,
 		Cooldown = 30,
